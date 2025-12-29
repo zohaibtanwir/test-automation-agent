@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Wand2 } from 'lucide-react';
 import { TokenSelector } from '@/components/automation/TokenSelector';
+import { AddTokenModal } from '@/components/automation/AddTokenModal';
 import { RepoSelector } from '@/components/automation/RepoSelector';
 import { BranchSelector } from '@/components/automation/BranchSelector';
 import { TestCaseInput } from '@/components/automation/TestCaseInput';
@@ -30,6 +31,7 @@ export default function AutomationPage() {
   } = useAutomationStore();
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isAddTokenModalOpen, setIsAddTokenModalOpen] = useState(false);
 
   const handleGenerate = async () => {
     setIsGenerating(true);
@@ -73,7 +75,7 @@ export default function AutomationPage() {
             <TokenSelector
               value={tokenId}
               onChange={setTokenId}
-              onAddNew={() => {}}
+              onAddNew={() => setIsAddTokenModalOpen(true)}
             />
             {tokenId && (
               <RepoSelector
@@ -144,6 +146,12 @@ export default function AutomationPage() {
           {isGenerating ? 'Generating...' : 'Generate Automation Scripts'}
         </Button>
       </div>
+
+      {/* Add Token Modal */}
+      <AddTokenModal
+        isOpen={isAddTokenModalOpen}
+        onClose={() => setIsAddTokenModalOpen(false)}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { TokenSelector } from '@/components/automation/TokenSelector';
+import { AddTokenModal } from '@/components/automation/AddTokenModal';
 import { scaffoldSchema } from '@/lib/automation/validation';
 import type { ScaffoldRequest } from '@/lib/automation/types';
 
@@ -20,6 +21,7 @@ const packageManagerOptions = [
 export function ScaffoldForm() {
   const [tokenId, setTokenId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAddTokenModalOpen, setIsAddTokenModalOpen] = useState(false);
 
   const {
     register,
@@ -111,7 +113,7 @@ export function ScaffoldForm() {
           <TokenSelector
             value={tokenId}
             onChange={setTokenId}
-            onAddNew={() => {}}
+            onAddNew={() => setIsAddTokenModalOpen(true)}
           />
           <Input
             label="Repository URL"
@@ -129,6 +131,12 @@ export function ScaffoldForm() {
           Create Project
         </Button>
       </div>
+
+      {/* Add Token Modal */}
+      <AddTokenModal
+        isOpen={isAddTokenModalOpen}
+        onClose={() => setIsAddTokenModalOpen(false)}
+      />
     </form>
   );
 }
