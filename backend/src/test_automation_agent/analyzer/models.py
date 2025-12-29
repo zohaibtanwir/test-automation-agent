@@ -9,6 +9,8 @@ from typing import Any
 class TestFramework(str, Enum):
     """Supported testing frameworks."""
 
+    __test__ = False  # Prevent pytest from collecting this as a test class
+
     PLAYWRIGHT = "playwright"
     CYPRESS = "cypress"
     UNKNOWN = "unknown"
