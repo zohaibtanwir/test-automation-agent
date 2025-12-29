@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "9005:9005"  # gRPC
+      - "8095:8095"  # HTTP
+    volumes:
+      - ./data:/app/data
+      - ./backend/src:/app/src:ro
+    environment:
+      - GRPC_PORT=9005
+      - HTTP_PORT=8095
+      - LOG_LEVEL=INFO
+      - DATABASE_PATH=/app/data/test_automation.db
+      - TOKEN_ENCRYPTION_KEY=${TOKEN_ENCRYPTION_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - DEFAULT_LLM_PROVIDER=${DEFAULT_LLM_PROVIDER:-anthropic}
+      - DEFAULT_LLM_MODEL=${DEFAULT_LLM_MODEL:-claude-sonnet-4-20250514}
+      - TEST_DATA_AGENT_HOST=${TEST_DATA_AGENT_HOST:-host.docker.internal}
+      - TEST_DATA_AGENT_PORT=${TEST_DATA_AGENT_PORT:-9091}
+      - DOMAIN_AGENT_HOST=${DOMAIN_AGENT_HOST:-host.docker.internal}
+      - DOMAIN_AGENT_PORT=${DOMAIN_AGENT_PORT:-9002}
+      - USE_REAL_AGENTS=${USE_REAL_AGENTS:-false}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8095/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8095
+      - BACKEND_URL=http://backend:8095
+      - NEXT_PUBLIC_USE_DUMMY_DATA=${NEXT_PUBLIC_USE_DUMMY_DATA:-false}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  data:

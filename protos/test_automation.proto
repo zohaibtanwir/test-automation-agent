@@ -1,0 +1,422 @@
+syntax = "proto3";
+
+package testautomation.v1;
+
+option go_package = "github.com/zohaibtanwir/test-automation-agent/protos;testautomation";
+
+service TestAutomationService {
+  // Generate automation scripts from test cases
+  rpc GenerateAutomation(GenerateAutomationRequest) returns (GenerateAutomationResponse);
+
+  // Scaffold a new automation project
+  rpc ScaffoldProject(ScaffoldProjectRequest) returns (ScaffoldProjectResponse);
+
+  // Analyze a repository's structure and conventions
+  rpc AnalyzeRepository(AnalyzeRepositoryRequest) returns (AnalyzeRepositoryResponse);
+
+  // List branches for a repository
+  rpc ListBranches(ListBranchesRequest) returns (ListBranchesResponse);
+
+  // Create a pull request with generated code
+  rpc CreatePullRequest(CreatePullRequestRequest) returns (CreatePullRequestResponse);
+
+  // Get generation history
+  rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse);
+
+  // Token management
+  rpc AddGitHubToken(AddTokenRequest) returns (AddTokenResponse);
+  rpc ListGitHubTokens(ListTokensRequest) returns (ListTokensResponse);
+  rpc DeleteGitHubToken(DeleteTokenRequest) returns (DeleteTokenResponse);
+  rpc ValidateGitHubToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+
+  // Repository operations
+  rpc ListRepositories(ListRepositoriesRequest) returns (ListRepositoriesResponse);
+
+  // Screenshot analysis
+  rpc AnalyzeScreenshots(AnalyzeScreenshotsRequest) returns (AnalyzeScreenshotsResponse);
+
+  // Health check
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+// ============ Generate Automation ============
+
+message GenerateAutomationRequest {
+  string request_id = 1;
+
+  // Test cases input
+  repeated TestCase test_cases = 2;
+  string test_case_source_id = 3;
+
+  // Repository configuration
+  string github_token_id = 4;
+  string repository_url = 5;
+  string base_branch = 6;
+  string feature_branch = 7;
+  bool create_new_branch = 8;
+
+  // Optional screenshots
+  repeated Screenshot screenshots = 9;
+
+  // Options
+  GenerationOptions options = 10;
+}
+
+message TestCase {
+  string id = 1;
+  string title = 2;
+  string format = 3;  // 'gherkin' or 'traditional'
+  string content = 4;
+  repeated string tags = 5;
+}
+
+message Screenshot {
+  string filename = 1;
+  bytes image_data = 2;
+  string description = 3;
+}
+
+message GenerationOptions {
+  bool use_test_data_agent = 1;
+  bool create_pr = 2;
+  string selector_strategy = 3;  // 'data-testid', 'role', 'text'
+}
+
+message GenerateAutomationResponse {
+  string request_id = 1;
+  bool success = 2;
+  repeated GeneratedFile files = 3;
+  ValidationResult validation = 4;
+  PullRequestInfo pull_request = 5;
+  string zip_download_url = 6;
+  string history_id = 7;
+  GenerationMetadata metadata = 8;
+  string error = 9;
+}
+
+message GeneratedFile {
+  string path = 1;
+  string content = 2;
+  string change_type = 3;  // 'new' or 'modified'
+  string description = 4;
+}
+
+message ValidationResult {
+  bool passed = 1;
+  bool typescript_ok = 2;
+  bool eslint_ok = 3;
+  bool imports_ok = 4;
+  repeated ValidationError errors = 5;
+}
+
+message ValidationError {
+  string file = 1;
+  int32 line = 2;
+  int32 column = 3;
+  string message = 4;
+  string severity = 5;  // 'error' or 'warning'
+}
+
+message PullRequestInfo {
+  bool created = 1;
+  string url = 2;
+  int32 number = 3;
+  string branch = 4;
+  string error = 5;
+}
+
+message GenerationMetadata {
+  string llm_provider = 1;
+  int32 tokens_used = 2;
+  float generation_time_ms = 3;
+  int32 test_count = 4;
+  int32 files_created = 5;
+  int32 files_modified = 6;
+}
+
+// ============ Scaffold Project ============
+
+message ScaffoldProjectRequest {
+  string request_id = 1;
+  string project_name = 2;
+  string base_url = 3;
+  string package_manager = 4;  // 'npm', 'yarn', 'pnpm'
+  bool include_ci = 5;
+  bool include_sample_tests = 6;
+  string github_token_id = 7;
+  string repository_url = 8;
+}
+
+message ScaffoldProjectResponse {
+  string request_id = 1;
+  bool success = 2;
+  repeated GeneratedFile files = 3;
+  string repository_url = 4;
+  string error = 5;
+}
+
+// ============ Analyze Repository ============
+
+message AnalyzeRepositoryRequest {
+  string request_id = 1;
+  string github_token_id = 2;
+  string repository_url = 3;
+  string branch = 4;
+  bool force_refresh = 5;
+}
+
+message AnalyzeRepositoryResponse {
+  string request_id = 1;
+  bool success = 2;
+  bool from_cache = 3;
+  RepositoryAnalysis analysis = 4;
+  string error = 5;
+}
+
+message RepositoryAnalysis {
+  string repo_url = 1;
+  string branch = 2;
+  string commit_sha = 3;
+  string analyzed_at = 4;
+  string framework = 5;  // 'playwright', 'cypress', 'unknown'
+  string language = 6;   // 'typescript', 'javascript'
+  DirectoryStructure structure = 7;
+  repeated PageObjectInfo page_objects = 8;
+  Conventions conventions = 9;
+  CodeSamples samples = 10;
+}
+
+message DirectoryStructure {
+  string root_dir = 1;
+  string pages_dir = 2;
+  string tests_dir = 3;
+  string fixtures_dir = 4;
+  string utils_dir = 5;
+}
+
+message PageObjectInfo {
+  string name = 1;
+  string path = 2;
+  string class_name = 3;
+  repeated string selectors = 4;
+  repeated string methods = 5;
+}
+
+message Conventions {
+  string selector_strategy = 1;
+  string page_object_pattern = 2;
+  string import_style = 3;
+  string file_naming = 4;
+  string test_naming = 5;
+}
+
+message CodeSamples {
+  string page_object = 1;
+  string test_spec = 2;
+  string fixture = 3;
+}
+
+// ============ List Branches ============
+
+message ListBranchesRequest {
+  string github_token_id = 1;
+  string repository_url = 2;
+}
+
+message ListBranchesResponse {
+  repeated BranchInfo branches = 1;
+  string error = 2;
+}
+
+message BranchInfo {
+  string name = 1;
+  string commit_sha = 2;
+  bool is_default = 3;
+  bool has_cached_analysis = 4;
+}
+
+// ============ Create Pull Request ============
+
+message CreatePullRequestRequest {
+  string request_id = 1;
+  string github_token_id = 2;
+  string repository_url = 3;
+  string base_branch = 4;
+  string feature_branch = 5;
+  string title = 6;
+  string description = 7;
+  repeated GeneratedFile files = 8;
+}
+
+message CreatePullRequestResponse {
+  bool success = 1;
+  PullRequestInfo pull_request = 2;
+  string zip_download_url = 3;
+  string error = 4;
+}
+
+// ============ Token Management ============
+
+message AddTokenRequest {
+  string name = 1;
+  string token = 2;
+}
+
+message AddTokenResponse {
+  bool success = 1;
+  string token_id = 2;
+  repeated string scopes = 3;
+  string error = 4;
+}
+
+message ListTokensRequest {}
+
+message ListTokensResponse {
+  repeated TokenInfo tokens = 1;
+}
+
+message TokenInfo {
+  string id = 1;
+  string name = 2;
+  repeated string scopes = 3;
+  string created_at = 4;
+  string last_used_at = 5;
+}
+
+message DeleteTokenRequest {
+  string token_id = 1;
+}
+
+message DeleteTokenResponse {
+  bool success = 1;
+  string error = 2;
+}
+
+message ValidateTokenRequest {
+  string token_id = 1;
+}
+
+message ValidateTokenResponse {
+  bool success = 1;
+  bool valid = 2;
+  string owner = 3;
+  repeated string scopes = 4;
+  string error = 5;
+}
+
+// ============ Repository Operations ============
+
+message ListRepositoriesRequest {
+  string github_token_id = 1;
+  string visibility = 2;  // 'all', 'public', 'private'
+  int32 limit = 3;
+}
+
+message ListRepositoriesResponse {
+  repeated RepositoryInfo repositories = 1;
+  string error = 2;
+}
+
+message RepositoryInfo {
+  string full_name = 1;
+  string name = 2;
+  string owner = 3;
+  string default_branch = 4;
+  bool private = 5;
+  string description = 6;
+  string url = 7;
+  string clone_url = 8;
+}
+
+// ============ History ============
+
+message GetHistoryRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+  string repository_filter = 3;
+  string date_from = 4;
+  string date_to = 5;
+}
+
+message GetHistoryResponse {
+  repeated HistoryEntry entries = 1;
+  int32 total = 2;
+}
+
+message HistoryEntry {
+  string id = 1;
+  string created_at = 2;
+  string title = 3;
+  string repository_url = 4;
+  string branch = 5;
+  int32 test_count = 6;
+  int32 file_count = 7;
+  string status = 8;  // 'pr_created', 'zip_downloaded', 'failed'
+  string pr_url = 9;
+  string pr_number = 10;
+}
+
+// ============ Screenshot Analysis ============
+
+message AnalyzeScreenshotsRequest {
+  string request_id = 1;
+  repeated Screenshot screenshots = 2;
+  repeated string test_steps = 3;  // Optional test steps to map to elements
+}
+
+message AnalyzeScreenshotsResponse {
+  string request_id = 1;
+  bool success = 2;
+  repeated ScreenshotAnalysisResult results = 3;
+  int32 total_tokens_used = 4;
+  string error = 5;
+}
+
+message ScreenshotAnalysisResult {
+  string filename = 1;
+  int32 width = 2;
+  int32 height = 3;
+  string page_title = 4;
+  string page_description = 5;
+  string detected_page_type = 6;
+  repeated UIElementInfo elements = 7;
+  repeated TestStepMappingInfo step_mappings = 8;
+  string analysis_notes = 9;
+  int32 tokens_used = 10;
+}
+
+message UIElementInfo {
+  string element_type = 1;  // button, input, link, etc.
+  string text = 2;
+  string placeholder = 3;
+  string aria_label = 4;
+  string description = 5;
+  bool is_interactive = 6;
+  string state = 7;  // enabled, disabled, checked, etc.
+  repeated SuggestedSelectorInfo selectors = 8;
+}
+
+message SuggestedSelectorInfo {
+  string selector_type = 1;  // data-testid, role, text, label, placeholder, css
+  string value = 2;
+  float confidence = 3;
+  string playwright_code = 4;
+}
+
+message TestStepMappingInfo {
+  string step_text = 1;
+  int32 step_number = 2;
+  repeated UIElementInfo matched_elements = 3;
+  string suggested_action = 4;  // click, fill, check, select, etc.
+  string playwright_code = 5;
+  float confidence = 6;
+}
+
+// ============ Health ============
+
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  string status = 1;
+  map<string, string> components = 2;
+}

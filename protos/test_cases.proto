@@ -1,0 +1,416 @@
+syntax = "proto3";
+
+package testcases.v1;
+
+service TestCasesService {
+  // Generate test cases from requirements
+  rpc GenerateTestCases(GenerateTestCasesRequest) returns (GenerateTestCasesResponse);
+
+  // Get a specific test case by ID
+  rpc GetTestCase(GetTestCaseRequest) returns (GetTestCaseResponse);
+
+  // List historical test cases
+  rpc ListTestCases(ListTestCasesRequest) returns (ListTestCasesResponse);
+
+  // Store test cases (for learning)
+  rpc StoreTestCases(StoreTestCasesRequest) returns (StoreTestCasesResponse);
+
+  // Get coverage analysis for requirements
+  rpc AnalyzeCoverage(AnalyzeCoverageRequest) returns (AnalyzeCoverageResponse);
+
+  // Health check
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+
+  // ============ History Operations ============
+
+  // List generation history sessions
+  rpc ListHistory(ListHistoryRequest) returns (ListHistoryResponse);
+
+  // Get a specific history session with full test cases
+  rpc GetHistorySession(GetHistorySessionRequest) returns (GetHistorySessionResponse);
+
+  // Delete a history session
+  rpc DeleteHistorySession(DeleteHistorySessionRequest) returns (DeleteHistorySessionResponse);
+}
+
+// ============ Generate Test Cases ============
+
+message GenerateTestCasesRequest {
+  string request_id = 1;
+  
+  // Input type (one of)
+  oneof input {
+    UserStoryInput user_story = 2;
+    ApiSpecInput api_spec = 3;
+    FreeFormInput free_form = 4;
+  }
+  
+  // Domain enrichment (optional)
+  DomainConfig domain_config = 5;
+
+  // Generation configuration
+  GenerationConfig generation_config = 6;
+  
+  // Test data configuration
+  TestDataConfig test_data_config = 7;
+}
+
+message UserStoryInput {
+  string story = 1;                         // "As a customer, I want to..."
+  repeated string acceptance_criteria = 2;  // List of ACs
+  string additional_context = 3;            // Optional extra context
+}
+
+message ApiSpecInput {
+  string spec = 1;                          // OpenAPI/GraphQL spec (JSON/YAML string)
+  string spec_format = 2;                   // openapi, graphql
+  repeated string endpoints = 3;            // Specific endpoints to test (optional)
+}
+
+message FreeFormInput {
+  string requirement = 1;                   // Free-form requirements text
+  map<string, string> context = 2;          // Additional context as key-value pairs
+}
+
+// Also define FreeFormRequirement as an alias for compatibility
+message FreeFormRequirement {
+  string requirement_text = 1;              // Free-form requirements text
+  map<string, string> context_info = 2;     // Additional context
+}
+
+message DomainConfig {
+  string domain = 1;                        // ecommerce, supply_chain, etc.
+  string entity = 2;                        // cart, order, payment, etc.
+  string workflow = 3;                      // checkout, return_flow, etc.
+  bool include_business_rules = 4;          // Fetch rules from Domain Agent
+  bool include_edge_cases = 5;              // Fetch edge cases from Domain Agent
+}
+
+message GenerationConfig {
+  OutputFormat output_format = 1;           // GHERKIN, TRADITIONAL, JSON
+  CoverageLevel coverage_level = 2;         // QUICK, STANDARD, EXHAUSTIVE
+  repeated TestType test_types = 3;         // FUNCTIONAL, NEGATIVE, BOUNDARY, etc.
+  string llm_provider = 4;                  // anthropic, openai, gemini (default: anthropic)
+  bool check_duplicates = 5;                // Check against existing test cases
+  int32 max_test_cases = 6;                 // Limit number of generated cases
+  string priority_focus = 7;                // high, medium, low (focus on this priority)
+  int32 count = 8;                          // Number of test cases to generate
+  bool include_edge_cases = 9;              // Include edge case tests
+  bool include_negative_tests = 10;         // Include negative tests
+  string detail_level = 11;                 // low, medium, high detail level
+}
+
+message TestDataConfig {
+  bool generate_test_data = 1;              // Request sample data from Test Data Agent
+  TestDataPlacement placement = 2;          // EMBEDDED, SEPARATE, BOTH
+  int32 samples_per_case = 3;               // Number of data samples per test case
+}
+
+enum OutputFormat {
+  OUTPUT_FORMAT_UNSPECIFIED = 0;
+  GHERKIN = 1;
+  TRADITIONAL = 2;
+  JSON = 3;
+}
+
+enum CoverageLevel {
+  COVERAGE_LEVEL_UNSPECIFIED = 0;
+  QUICK = 1;                                // Happy path + critical negatives
+  STANDARD = 2;                             // Comprehensive functional + negative
+  EXHAUSTIVE = 3;                           // All scenarios including edge cases
+}
+
+enum TestType {
+  TEST_TYPE_UNSPECIFIED = 0;
+  FUNCTIONAL = 1;                           // Happy path, expected behavior
+  NEGATIVE = 2;                             // Invalid inputs, error handling
+  BOUNDARY = 3;                             // Min/max values, limits
+  EDGE_CASE = 4;                            // Unusual scenarios
+  SECURITY = 5;                             // Security-related tests
+  PERFORMANCE = 6;                          // Performance hints/scenarios
+  INTEGRATION = 7;                          // Integration between components
+  UNIT = 8;                                 // Unit level tests
+  USABILITY = 9;                            // Usability and UX tests
+  REGRESSION = 10;                          // Regression tests
+  SMOKE = 11;                               // Smoke tests
+  ACCEPTANCE = 12;                          // Acceptance tests
+  COMPATIBILITY = 13;                       // Compatibility tests
+  ACCESSIBILITY = 14;                       // Accessibility tests
+  LOCALIZATION = 15;                        // Localization tests
+  API = 16;                                 // API tests
+  DATABASE = 17;                            // Database tests
+  LOAD = 18;                                // Load tests
+  STRESS = 19;                              // Stress tests
+  RECOVERY = 20;                            // Recovery tests
+}
+
+// Priority enum for test cases
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  CRITICAL = 1;                             // Must be tested, blocks release
+  HIGH = 2;                                 // Important, should be tested
+  MEDIUM = 3;                               // Standard priority
+  LOW = 4;                                  // Nice to have
+}
+
+// Test case status enum
+enum TestCaseStatus {
+  TEST_CASE_STATUS_UNSPECIFIED = 0;
+  DRAFT = 1;                                // Test case is being created
+  READY = 2;                                // Ready for execution
+  IN_PROGRESS = 3;                          // Currently being executed
+  PASSED = 4;                               // Test passed
+  FAILED = 5;                               // Test failed
+  BLOCKED = 6;                              // Test is blocked
+  SKIPPED = 7;                              // Test was skipped
+}
+
+enum TestDataPlacement {
+  TEST_DATA_PLACEMENT_UNSPECIFIED = 0;
+  EMBEDDED = 1;                             // Data within test steps
+  SEPARATE = 2;                             // Data in separate section
+  BOTH = 3;                                 // Both embedded and separate
+}
+
+message GenerateTestCasesResponse {
+  string request_id = 1;
+  bool success = 2;
+  repeated TestCase test_cases = 3;
+  GenerationMetadata metadata = 4;
+  string error_message = 5;
+}
+
+message TestCase {
+  string id = 1;                            // TC-001, TC-002, etc.
+  string title = 2;
+  string description = 3;
+  TestType type = 4;
+  Priority priority = 5;                    // Priority enum
+  repeated string tags = 6;
+  string requirement_id = 7;                // Traceability
+
+  // Preconditions
+  repeated string preconditions = 8;
+  
+  // Test steps (for TRADITIONAL format)
+  repeated TestStep steps = 9;
+  
+  // Gherkin content (for GHERKIN format)
+  string gherkin = 10;
+  
+  // Test data
+  TestData test_data = 11;
+  
+  // Expected results summary
+  string expected_result = 12;
+  
+  // Postconditions
+  repeated string postconditions = 13;
+
+  // Test case status
+  TestCaseStatus status = 14;
+}
+
+message TestStep {
+  int32 order = 1;
+  string action = 2;
+  string expected_result = 3;
+  string test_data = 4;                     // Embedded test data (if EMBEDDED or BOTH)
+}
+
+message TestData {
+  repeated TestDataItem items = 1;
+}
+
+message TestDataItem {
+  string field = 1;
+  string value = 2;
+  string description = 3;
+}
+
+message GenerationMetadata {
+  string llm_provider = 1;
+  string llm_model = 2;
+  int32 llm_tokens_used = 3;
+  float generation_time_ms = 4;
+  int32 test_cases_generated = 5;
+  int32 duplicates_found = 6;
+  CoverageAnalysis coverage = 7;
+  string domain_context_used = 8;
+}
+
+message CoverageAnalysis {
+  int32 functional_count = 1;
+  int32 negative_count = 2;
+  int32 boundary_count = 3;
+  int32 edge_case_count = 4;
+  repeated string uncovered_areas = 5;      // Areas that might need more coverage
+}
+
+// ============ Get Test Case ============
+
+message GetTestCaseRequest {
+  string test_case_id = 1;
+}
+
+message GetTestCaseResponse {
+  TestCase test_case = 1;
+}
+
+// ============ List Test Cases ============
+
+message ListTestCasesRequest {
+  string domain = 1;                        // Filter by domain
+  string entity = 2;                        // Filter by entity
+  TestType type = 3;                        // Filter by test type
+  string search_query = 4;                  // Semantic search
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListTestCasesResponse {
+  repeated TestCaseSummary test_cases = 1;
+  int32 total_count = 2;
+}
+
+message TestCaseSummary {
+  string id = 1;
+  string title = 2;
+  TestType type = 3;
+  Priority priority = 4;
+  string domain = 5;
+  string entity = 6;
+  string created_at = 7;
+}
+
+// ============ Store Test Cases ============
+
+message StoreTestCasesRequest {
+  repeated TestCase test_cases = 1;
+  string domain = 2;
+  string entity = 3;
+  string source = 4;                        // manual, generated, imported
+}
+
+message StoreTestCasesResponse {
+  bool success = 1;
+  int32 stored_count = 2;
+  string error = 3;
+}
+
+// ============ Coverage Analysis ============
+
+message AnalyzeCoverageRequest {
+  string request_id = 1;
+  oneof input {
+    UserStoryInput user_story = 2;
+    ApiSpecInput api_spec = 3;
+  }
+  repeated string existing_test_case_ids = 4;  // IDs of existing cases to check against
+}
+
+message AnalyzeCoverageResponse {
+  string request_id = 1;
+  CoverageReport report = 2;
+}
+
+message CoverageReport {
+  float overall_coverage = 1;               // 0.0 - 1.0
+  repeated CoverageGap gaps = 2;
+  repeated string recommendations = 3;
+}
+
+message CoverageGap {
+  string area = 1;                          // What's not covered
+  string type = 2;                          // functional, negative, boundary
+  string severity = 3;                      // high, medium, low
+  string suggestion = 4;                    // Suggested test case
+}
+
+// ============ Health ============
+
+// Health check status enum
+enum HealthCheckStatus {
+  HEALTH_CHECK_STATUS_UNSPECIFIED = 0;
+  SERVING = 1;                              // Service is healthy and serving
+  NOT_SERVING = 2;                          // Service is not serving
+  SERVICE_UNKNOWN = 3;                      // Service status unknown
+}
+
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  HealthCheckStatus status = 1;             // Service status enum
+  string version = 2;                       // Service version
+  map<string, string> components = 3;       // Component status
+}
+
+// ============ History ============
+
+// History session summary (for list view)
+message HistorySessionSummary {
+  string session_id = 1;                    // Unique session identifier
+  string user_story_preview = 2;            // First 100 chars of user story
+  string domain = 3;                        // Domain context (e.g., ecommerce)
+  repeated string test_types = 4;           // Types of tests generated
+  string coverage_level = 5;                // comprehensive, standard, minimal
+  int32 test_case_count = 6;                // Number of test cases generated
+  string status = 7;                        // success, partial, failed
+  string created_at = 8;                    // ISO timestamp
+}
+
+// Full history session with test cases
+message HistorySession {
+  string session_id = 1;                    // Unique session identifier
+  string user_story = 2;                    // Full user story
+  repeated string acceptance_criteria = 3;  // Acceptance criteria
+  string domain = 4;                        // Domain context
+  repeated string test_types = 5;           // Types of tests generated
+  string coverage_level = 6;                // Coverage level used
+  repeated TestCase test_cases = 7;         // Generated test cases
+  int32 test_case_count = 8;                // Number of test cases
+  string generation_method = 9;             // llm, hybrid, etc.
+  string model_used = 10;                   // LLM model used
+  int32 generation_time_ms = 11;            // Time taken in milliseconds
+  string status = 12;                       // success, partial, failed
+  string error_message = 13;                // Error message if failed
+  map<string, string> metadata = 14;        // Additional metadata
+  string created_at = 15;                   // ISO timestamp
+  string updated_at = 16;                   // ISO timestamp
+}
+
+// List history request
+message ListHistoryRequest {
+  int32 limit = 1;                          // Max results (default 20)
+  int32 offset = 2;                         // Pagination offset
+  string domain = 3;                        // Optional filter by domain
+  string status = 4;                        // Optional filter by status
+}
+
+// List history response
+message ListHistoryResponse {
+  repeated HistorySessionSummary sessions = 1;  // List of session summaries
+  int32 total_count = 2;                    // Total count for pagination
+}
+
+// Get history session request
+message GetHistorySessionRequest {
+  string session_id = 1;                    // Session ID to retrieve
+}
+
+// Get history session response
+message GetHistorySessionResponse {
+  HistorySession session = 1;               // Full session with test cases
+  bool found = 2;                           // Whether the session was found
+}
+
+// Delete history session request
+message DeleteHistorySessionRequest {
+  string session_id = 1;                    // Session ID to delete
+}
+
+// Delete history session response
+message DeleteHistorySessionResponse {
+  bool success = 1;                         // Whether deletion was successful
+  string message = 2;                       // Status message
+}
