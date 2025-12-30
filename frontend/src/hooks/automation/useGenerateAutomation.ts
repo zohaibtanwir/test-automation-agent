@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { apiClient } from '@/lib/api';
 import { DUMMY_GENERATION_RESULT } from '@/lib/automation/dummy-data';
 import type {
   GenerateAutomationRequest,
@@ -17,7 +18,27 @@ interface GenerationStatus {
   }[];
 }
 
-export function useGenerateAutomation() {
+interface BackendGenerationResponse {
+  request_id: string;
+  success: boolean;
+  files: Array<{
+    path: string;
+    content: string;
+    file_type: string;
+    change_type: string;
+    description: string;
+  }>;
+  page_objects_created: number;
+  page_objects_modified: number;
+  test_specs_created: number;
+  test_specs_modified: number;
+  fixtures_created: number;
+  tokens_used: number;
+  generation_time_ms: number;
+  error?: string;
+}
+
+export function useGenerateAutomation(tokenId: string | null) {
   const [progress, setProgress] = useState<GenerationStatus | null>(null);
 
   const mutation = useMutation({
@@ -52,37 +73,51 @@ export function useGenerateAutomation() {
         return DUMMY_GENERATION_RESULT;
       }
 
-      // Real API call
-      const formData = new FormData();
-      formData.append(
-        'data',
-        JSON.stringify({
-          testCases: request.testCases,
-          testCaseFormat: request.testCaseFormat,
-          testCaseSourceId: request.testCaseSourceId,
-          tokenId: request.tokenId,
-          repoUrl: request.repoUrl,
-          baseBranch: request.baseBranch,
-          featureBranch: request.featureBranch,
-          createNewBranch: request.createNewBranch,
-          useTestDataAgent: request.useTestDataAgent,
-        })
-      );
-
-      request.screenshots.forEach((file, i) => {
-        formData.append(`screenshot_${i}`, file);
-      });
-
-      const response = await fetch('/api/automation/generate', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        throw new Error('Generation failed');
+      if (!tokenId) {
+        throw new Error('Token ID is required');
       }
 
-      return response.json();
+      // Note: Screenshots are not currently supported by the backend API
+      const response = await apiClient<BackendGenerationResponse>('/api/generate', {
+        method: 'POST',
+        headers: {
+          'X-Token-Id': tokenId,
+        },
+        body: JSON.stringify({
+          repository_url: request.repoUrl,
+          branch: request.baseBranch,
+          test_cases: [{
+            id: 'tc-1',
+            title: 'Generated Test',
+            content: request.testCases,
+            format: request.testCaseFormat || 'traditional',
+            tags: [],
+          }],
+        }),
+      });
+
+      if (!response.success) {
+        throw new Error(response.error || 'Generation failed');
+      }
+
+      // Transform backend response to frontend format
+      return {
+        success: true,
+        files: response.files.map((f) => ({
+          path: f.path,
+          content: f.content,
+          fileType: f.file_type as 'page_object' | 'test_spec' | 'fixture' | 'config',
+          changeType: f.change_type as 'new' | 'modified',
+          description: f.description,
+        })),
+        pageObjectsCreated: response.page_objects_created,
+        pageObjectsModified: response.page_objects_modified,
+        testSpecsCreated: response.test_specs_created,
+        testSpecsModified: response.test_specs_modified,
+        fixturesCreated: response.fixtures_created,
+        tokensUsed: response.tokens_used,
+        generationTimeMs: response.generation_time_ms,
+      };
     },
     onSettled: () => {
       setProgress(null);
