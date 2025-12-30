@@ -400,15 +400,17 @@ class PRService:
             Full repository name (owner/repo)
         """
         # Handle various URL formats
-        patterns = [
-            r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$",
-            r"github\.com[:/]([^/]+/[^/]+)",
-        ]
+        # Clean up URL first
+        url = url.rstrip("/")
+        if url.endswith(".git"):
+            url = url[:-4]
 
-        for pattern in patterns:
-            match = re.search(pattern, url)
-            if match:
-                return match.group(1).rstrip(".git")
+        # Simple extraction: get everything after github.com/
+        match = re.search(r"github\.com[:/]([^/]+)/([^/]+)", url)
+        if match:
+            owner = match.group(1)
+            repo = match.group(2)
+            return f"{owner}/{repo}"
 
         raise PRServiceError(f"Cannot extract repository name from URL: {url}")
 

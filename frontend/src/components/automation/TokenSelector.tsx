@@ -20,7 +20,7 @@ export function TokenSelector({
   const { tokens, isLoading } = useGitHubTokens();
 
   const options = tokens.map((token) => ({
-    value: token.id,
+    value: String(token.id),
     label: token.name,
   }));
 

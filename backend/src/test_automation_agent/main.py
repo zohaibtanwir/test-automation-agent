@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from test_automation_agent.config import settings
 from test_automation_agent.db.database import init_database
 from test_automation_agent.server.grpc_server import TestAutomationServicer
-from test_automation_agent.server.health import create_health_app
+from test_automation_agent.api.app import create_app
 
 # Configure structured logging
 structlog.configure(
@@ -60,8 +60,8 @@ async def serve_grpc() -> grpc.aio.Server:
 
 
 async def serve_http() -> None:
-    """Start the HTTP server for health checks."""
-    app = create_health_app()
+    """Start the HTTP server with full API."""
+    app = create_app()
     config = uvicorn.Config(
         app,
         host="0.0.0.0",

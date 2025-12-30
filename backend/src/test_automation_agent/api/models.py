@@ -206,6 +206,32 @@ class HealthResponse(BaseModel):
     components: dict[str, str] = {}
 
 
+# Scaffold models
+class ScaffoldRequest(BaseModel):
+    """Request to scaffold a new Playwright project."""
+
+    project_name: str = Field(..., min_length=1, max_length=100, description="Project name")
+    base_url: str = Field(..., description="Base URL for tests")
+    package_manager: str = Field("npm", description="Package manager (npm, yarn, pnpm)")
+    repository_url: str = Field(..., description="Target GitHub repository URL")
+    branch_name: str = Field("main", description="Branch to push to")
+    include_ci: bool = Field(True, description="Include GitHub Actions CI workflow")
+    include_sample_tests: bool = Field(True, description="Include sample page objects and tests")
+    include_docker: bool = Field(False, description="Include Docker support")
+
+
+class ScaffoldResponse(BaseModel):
+    """Scaffold operation response."""
+
+    success: bool
+    repository_url: Optional[str] = None
+    branch_name: str = ""
+    files_created: int = 0
+    pr_url: Optional[str] = None
+    pr_number: Optional[int] = None
+    error: Optional[str] = None
+
+
 # Error models
 class ErrorResponse(BaseModel):
     """Error response."""

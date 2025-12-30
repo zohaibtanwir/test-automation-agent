@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { TokenSelector } from '@/components/automation/TokenSelector';
 import { AddTokenModal } from '@/components/automation/AddTokenModal';
 import { scaffoldSchema } from '@/lib/automation/validation';
-import type { ScaffoldRequest } from '@/lib/automation/types';
+import { apiClient } from '@/lib/api';
+import type { ScaffoldRequest, ScaffoldResult } from '@/lib/automation/types';
 
 const packageManagerOptions = [
   { value: 'npm', label: 'npm' },
@@ -22,6 +23,8 @@ export function ScaffoldForm() {
   const [tokenId, setTokenId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAddTokenModalOpen, setIsAddTokenModalOpen] = useState(false);
+  const [result, setResult] = useState<ScaffoldResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const {
     register,
@@ -38,10 +41,40 @@ export function ScaffoldForm() {
   });
 
   const onSubmit = async (data: ScaffoldRequest) => {
+    if (!tokenId) {
+      setError('Please select a GitHub token');
+      return;
+    }
+
     setIsSubmitting(true);
+    setError(null);
+    setResult(null);
+
     try {
-      // TODO: Implement scaffold logic
-      console.log('Scaffolding project:', data);
+      const response = await apiClient<ScaffoldResult>('/api/scaffold', {
+        method: 'POST',
+        headers: {
+          'X-Token-Id': tokenId,
+        },
+        body: JSON.stringify({
+          project_name: data.projectName,
+          base_url: data.baseUrl,
+          package_manager: data.packageManager,
+          repository_url: data.repoUrl,
+          branch_name: 'main',
+          include_ci: data.includeCI,
+          include_sample_tests: data.includeSampleTests,
+          include_docker: data.includeDocker,
+        }),
+      });
+
+      if (response.success) {
+        setResult(response);
+      } else {
+        setError(response.error || 'Scaffold failed');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to scaffold project');
     } finally {
       setIsSubmitting(false);
     }
@@ -125,9 +158,39 @@ export function ScaffoldForm() {
         </div>
       </Card>
 
+      {/* Error Display */}
+      {error && (
+        <Card className="p-4 bg-red-50 border-red-200">
+          <p className="text-red-600">{error}</p>
+        </Card>
+      )}
+
+      {/* Success Display */}
+      {result && result.success && (
+        <Card className="p-6 bg-green-50 border-green-200">
+          <h3 className="text-lg font-semibold text-green-800 mb-2">
+            Project Created Successfully!
+          </h3>
+          <div className="space-y-2 text-green-700">
+            <p><strong>Files created:</strong> {result.files_created}</p>
+            <p><strong>Branch:</strong> {result.branch_name}</p>
+            <p>
+              <a
+                href={result.repository_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-green-600 underline hover:text-green-800"
+              >
+                View Repository
+              </a>
+            </p>
+          </div>
+        </Card>
+      )}
+
       {/* Submit */}
       <div className="flex justify-center">
-        <Button type="submit" isLoading={isSubmitting} className="px-8 py-3">
+        <Button type="submit" isLoading={isSubmitting} className="px-8 py-3" disabled={!tokenId}>
           Create Project
         </Button>
       </div>

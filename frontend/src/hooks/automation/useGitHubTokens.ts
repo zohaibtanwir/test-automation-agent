@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { bffApiClient } from '@/lib/api';
+import { apiClient } from '@/lib/api';
 import { DUMMY_TOKENS } from '@/lib/automation/dummy-data';
 import type {
   GitHubToken,
@@ -14,26 +14,29 @@ export function useGitHubTokens() {
 
   const tokensQuery = useQuery({
     queryKey: ['github-tokens'],
-    queryFn: async (): Promise<{ tokens: GitHubToken[] }> => {
+    queryFn: async (): Promise<GitHubToken[]> => {
       if (USE_DUMMY_DATA) {
         await new Promise((resolve) => setTimeout(resolve, 500));
-        return { tokens: DUMMY_TOKENS };
+        return DUMMY_TOKENS;
       }
-      return bffApiClient('/api/github/tokens');
+      return apiClient('/api/tokens');
     },
   });
 
   const addTokenMutation = useMutation({
-    mutationFn: async (data: AddTokenRequest): Promise<AddTokenResponse> => {
+    mutationFn: async (data: AddTokenRequest): Promise<GitHubToken> => {
       if (USE_DUMMY_DATA) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        return {
-          success: true,
-          tokenId: `token-${Date.now()}`,
+        const newToken: GitHubToken = {
+          id: `token-${Date.now()}`,
+          name: data.name,
           scopes: ['repo'],
+          created_at: new Date().toISOString(),
+          last_used_at: null,
         };
+        return newToken;
       }
-      return bffApiClient('/api/github/tokens', {
+      return apiClient('/api/tokens', {
         method: 'POST',
         body: JSON.stringify(data),
       });
@@ -49,7 +52,7 @@ export function useGitHubTokens() {
         await new Promise((resolve) => setTimeout(resolve, 500));
         return;
       }
-      return bffApiClient(`/api/github/tokens/${tokenId}`, {
+      return apiClient(`/api/tokens/${tokenId}`, {
         method: 'DELETE',
       });
     },
@@ -59,7 +62,7 @@ export function useGitHubTokens() {
   });
 
   return {
-    tokens: tokensQuery.data?.tokens ?? [],
+    tokens: tokensQuery.data ?? [],
     isLoading: tokensQuery.isLoading,
     error: tokensQuery.error,
     addToken: addTokenMutation.mutateAsync,

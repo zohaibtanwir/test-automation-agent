@@ -7,7 +7,7 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from test_automation_agent.api.routers import generation, health, pr, repos, tokens
+from test_automation_agent.api.routers import generation, health, pr, repos, scaffold, tokens
 from test_automation_agent.config import settings
 from test_automation_agent.db.database import init_database
 
@@ -66,6 +66,7 @@ def create_app() -> FastAPI:
     app.include_router(tokens.router, prefix="/api/tokens", tags=["Tokens"])
     app.include_router(repos.router, prefix="/api/repos", tags=["Repositories"])
     app.include_router(generation.router, prefix="/api/generate", tags=["Generation"])
+    app.include_router(scaffold.router, prefix="/api/scaffold", tags=["Scaffold"])
     app.include_router(pr.router, prefix="/api/pr", tags=["Pull Requests"])
 
     return app
