@@ -42,15 +42,20 @@ async def serve_grpc() -> grpc.aio.Server:
     """Start the gRPC server."""
     server = grpc.aio.server(futures.ThreadPoolExecutor(max_workers=10))
 
-    # Import generated proto modules (will be generated later)
-    # from test_automation_agent.proto import test_automation_pb2_grpc
-    # test_automation_pb2_grpc.add_TestAutomationServiceServicer_to_server(
-    #     TestAutomationServicer(), server
-    # )
+    # Register the TestAutomationService
+    from test_automation_agent.proto import test_automation_pb2_grpc
+    test_automation_pb2_grpc.add_TestAutomationServiceServicer_to_server(
+        TestAutomationServicer(), server
+    )
 
-    # Add reflection for debugging
-    # from grpc_reflection.v1alpha import reflection
-    # reflection.enable_server_reflection(SERVICE_NAMES, server)
+    # Add reflection for debugging (allows grpcurl to discover services)
+    from grpc_reflection.v1alpha import reflection
+    from test_automation_agent.proto import test_automation_pb2
+    SERVICE_NAMES = (
+        test_automation_pb2.DESCRIPTOR.services_by_name['TestAutomationService'].full_name,
+        reflection.SERVICE_NAME,
+    )
+    reflection.enable_server_reflection(SERVICE_NAMES, server)
 
     listen_addr = f"[::]:{settings.grpc_port}"
     server.add_insecure_port(listen_addr)

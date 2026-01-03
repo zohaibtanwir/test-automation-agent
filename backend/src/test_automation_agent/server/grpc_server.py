@@ -7,7 +7,7 @@ import structlog
 from google.protobuf import json_format
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from test_automation_agent.db.database import get_session
+from test_automation_agent.db.database import async_session_maker
 from test_automation_agent.github import (
     DuplicateTokenError,
     GitHubClient,
@@ -54,10 +54,12 @@ class TestAutomationServicer(test_automation_pb2_grpc.TestAutomationServiceServi
         self._log = logger.bind(component="grpc_servicer")
 
     async def _get_session(self) -> AsyncSession:
-        """Get a database session."""
-        async for session in get_session():
-            return session
-        raise RuntimeError("Failed to get database session")
+        """Get a database session.
+
+        Note: Caller is responsible for closing the session.
+        """
+        session = async_session_maker()
+        return session
 
     async def GenerateAutomation(
         self,
